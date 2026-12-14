@@ -1769,3 +1769,60 @@ def test_Deployment_21_T1(iot_obj: IoTUtils, gg_util_obj: GGTestUtils,
         service_name,
         "running generic sample with version 1.0.0 with configuration value UpdatedConfigValue",
         timeout=30) is True)
+
+
+# Scenario: As a developer, I can locally deploy a component whose recipe is
+# close to the 16 KB recipe quota.
+def test_Deployment_large_recipe_local(iot_obj: IoTUtils,
+                                       gg_util_obj: GGTestUtils,
+                                       system_interface: SystemInterface):
+    # When I install the component LargeRecipe version 1.0.0 from local store
+    component_recipe_dir = "./components/LargeRecipe/1.0.0/recipe/"
+    assert (gg_util_obj.create_local_deployment(None, component_recipe_dir,
+                                                "LargeRecipe=1.0.0"))
+
+    # Then I can check LargeRecipe is in state RUNNING within 180 seconds
+    timeout = 180
+    while timeout > 0:
+        if system_interface.check_systemctl_status_for_component(
+                "LargeRecipe") == "RUNNING":
+            break
+        sleep_with_log(1)
+        timeout -= 1
+    assert (system_interface.check_systemctl_status_for_component("LargeRecipe")
+            == "RUNNING")
+
+
+# Scenario: As a device application owner, I can deploy a component whose
+# recipe is close to the 16 KB recipe quota from the cloud.
+def test_Deployment_large_recipe_cloud(iot_obj: IoTUtils,
+                                       gg_util_obj: GGTestUtils,
+                                       system_interface: SystemInterface):
+    # Get an auto generated thing group to which the thing is added.
+    new_thing_name = iot_obj.thing_name
+    id = iot_obj.generate_random_id()
+    new_thing_group_name = iot_obj.generate_thing_group_name(id)
+    assert iot_obj.add_thing_to_thing_group(new_thing_name,
+                                            new_thing_group_name) is True
+
+    # I upload component "LargeRecipe" version "1.0.0" from the local store
+    component_info = gg_util_obj.upload_component_with_versions(
+        "LargeRecipe", ["1.0.0"])
+    assert component_info is not None
+
+    # Give 5 sec for cloud to make the component "DEPLOYABLE"
+    sleep_with_log(5)
+
+    # When I deploy LargeRecipe 1.0.0 to the thing group
+    deployment_id = gg_util_obj.create_deployment(
+        gg_util_obj.get_thing_group_arn(new_thing_group_name), [component_info],
+        "LargeRecipeDeployment")["deploymentId"]
+    assert deployment_id is not None
+
+    # Then the deployment completes with SUCCEEDED within 180 seconds
+    assert (gg_util_obj.wait_for_deployment_till_timeout(
+        180, deployment_id) == "SUCCEEDED")
+
+    # And LargeRecipe is RUNNING
+    assert (system_interface.check_systemctl_status_for_component(
+        component_info.name) == "RUNNING")
