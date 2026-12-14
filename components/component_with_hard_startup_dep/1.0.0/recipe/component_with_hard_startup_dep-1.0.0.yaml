@@ -1,0 +1,21 @@
+---
+RecipeFormatVersion: "2020-01-25"
+ComponentName: component_with_hard_startup_dep
+ComponentVersion: "1.0.0"
+ComponentDescription:
+  Long-running component with a HARD dependency on a startup-only component
+ComponentPublisher: Amazon
+ComponentDependencies:
+  startup_only_dep:
+    VersionRequirement: ">=1.0.0"
+    DependencyType: HARD
+Manifests:
+  - Platform:
+      os: "*"
+      runtime: "*"
+    Lifecycle:
+      run: |-
+        while true; do
+          echo "Hello Base Component with HARD startup-only dependency"
+          sleep 5
+        done
