@@ -1,0 +1,14 @@
+---
+RecipeFormatVersion: "2020-01-25"
+ComponentName: startup_only_dep
+ComponentVersion: "1.0.0"
+ComponentDescription:
+  Component whose only lifecycle step is a startup script that exits
+ComponentPublisher: Amazon
+Manifests:
+  - Platform:
+      os: "*"
+      runtime: "*"
+    Lifecycle:
+      startup: |-
+        echo "Startup-only dependency finished"

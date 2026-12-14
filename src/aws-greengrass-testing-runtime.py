@@ -144,6 +144,37 @@ def test_Runtime_1_T9(iot_obj: IoTUtils, gg_util_obj: GGTestUtils,
         timeout -= 1
 
 
+# Scenario: A component with a HARD dependency on a startup-only component keeps
+# running after the dependency's startup script finishes
+def test_Runtime_hard_dep_on_startup_only_component(
+        iot_obj: IoTUtils, gg_util_obj: GGTestUtils,
+        system_interface: SystemInterface):
+    # When I install the component component_with_hard_startup_dep version 1.0.0 from local store
+    # (its HARD dependency startup_only_dep only has a startup step that exits)
+    component_recipe_dir = "./components/component_with_hard_startup_dep/1.0.0/recipe/"
+    assert (gg_util_obj.create_local_deployment(None, component_recipe_dir, [
+        "startup_only_dep=1.0.0",
+        "component_with_hard_startup_dep=1.0.0",
+    ]))
+
+    # Then I can check component_with_hard_startup_dep is in state RUNNING within 60 seconds
+    timeout = 60
+    while timeout > 0:
+        if system_interface.check_systemctl_status_for_component(
+                "component_with_hard_startup_dep") == "RUNNING":
+            break
+        sleep_with_log(1)
+        timeout -= 1
+    assert timeout > 0
+
+    # And it is still in state RUNNING 10 seconds later
+    # (a regression stops the dependent as soon as the dependency's startup
+    # script finishes, so a single early RUNNING check is not enough)
+    sleep_with_log(10)
+    assert (system_interface.check_systemctl_status_for_component(
+        "component_with_hard_startup_dep") == "RUNNING")
+
+
 # Scenario: Runtime-25-T1: As a device application owner, I can expect Greengrass-owner components being robust and can
 # recover from unexpected failures such as kernel reboot
 def test_Runtime_25_T1(iot_obj: IoTUtils, gg_util_obj: GGTestUtils,
